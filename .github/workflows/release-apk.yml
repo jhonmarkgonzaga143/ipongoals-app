@@ -42,14 +42,26 @@ jobs:
             echo "ERROR: Missing GitHub Secrets. Please add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
+          STORE_PASSWORD="$(printf '%s' "$STORE_PASSWORD" | tr -d '\r\n')"
+          KEY_PASSWORD="$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n')"
           KS="${{ github.workspace }}/my-upload-key.jks"
-          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KS"
-          if ! keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" >/dev/null 2>&1; then
-            echo "ERROR: Cannot open keystore. Please double-check KEYSTORE_BASE64 and STORE_PASSWORD in GitHub Secrets."
+          if ! printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KS"; then
+            echo "ERROR: KEYSTORE_BASE64 is not valid Base64. Re-run: base64 -w 0 my-upload-key.jks"
+            exit 1
+          fi
+          KS_BYTES=$(wc -c < "$KS")
+          echo "Decoded keystore size: $KS_BYTES bytes"
+          if [ "$KS_BYTES" -lt 100 ]; then
+            echo "ERROR: Decoded keystore is too small ($KS_BYTES bytes). Make sure you copied the entire Base64 output of my-upload-key.jks."
+            exit 1
+          fi
+          if ! LIST_OUT=$(keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" 2>&1); then
+            echo "ERROR: Cannot open keystore with STORE_PASSWORD:"
+            echo "$LIST_OUT"
             exit 1
           fi
           if ! keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" -alias upload >/dev/null 2>&1; then
-            FOUND_ALIAS=$(keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" | awk -F',' '/PrivateKeyEntry|KeyEntry/{print $1; exit}')
+            FOUND_ALIAS=$(printf '%s\n' "$LIST_OUT" | awk -F',' '/PrivateKeyEntry|KeyEntry/{print $1; exit}')
             if [ -n "$FOUND_ALIAS" ]; then
               echo "Detected keystore alias '$FOUND_ALIAS'; renaming CI copy to 'upload'..."
               keytool -changealias -keystore "$KS" -alias "$FOUND_ALIAS" -destalias upload -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD"
@@ -65,6 +77,8 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          export STORE_PASSWORD="$(printf '%s' "$STORE_PASSWORD" | tr -d '\r\n')"
+          export KEY_PASSWORD="$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n')"
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon
 
