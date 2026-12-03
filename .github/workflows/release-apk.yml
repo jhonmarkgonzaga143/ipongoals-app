@@ -42,7 +42,22 @@ jobs:
             echo "ERROR: Missing GitHub Secrets. Please add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | tr -d '\n\r' | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
+          KS="${{ github.workspace }}/my-upload-key.jks"
+          echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KS"
+          if ! keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" >/dev/null 2>&1; then
+            echo "ERROR: Cannot open keystore. Please double-check KEYSTORE_BASE64 and STORE_PASSWORD in GitHub Secrets."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" -alias upload >/dev/null 2>&1; then
+            FOUND_ALIAS=$(keytool -list -keystore "$KS" -storepass "$STORE_PASSWORD" | awk -F',' '/PrivateKeyEntry|KeyEntry/{print $1; exit}')
+            if [ -n "$FOUND_ALIAS" ]; then
+              echo "Detected keystore alias '$FOUND_ALIAS'; renaming CI copy to 'upload'..."
+              keytool -changealias -keystore "$KS" -alias "$FOUND_ALIAS" -destalias upload -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD"
+            else
+              echo "ERROR: No PrivateKeyEntry found inside the keystore."
+              exit 1
+            fi
+          fi
 
       - name: Build Release APK
         env:
