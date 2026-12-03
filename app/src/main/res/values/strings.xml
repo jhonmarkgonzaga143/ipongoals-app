@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">IponGoals</string>
+    <string name="developer_credit">Created by Jhon Mark Gonzaga</string>
+    <string name="about_ipongoals_body">IponGoals is a personal savings tracking and financial habit-building application.\n\nThe application allows users to manually record, organize, and monitor their personal savings goals.\n\nIponGoals does not accept deposits, hold funds, process money transfers, or provide banking services.\n\nAll savings amounts displayed are user-recorded estimates and do not represent verified bank balances or actual funds held by IponGoals.\n\nVirtual coins, XP, achievements, and rewards are for entertainment and progress tracking only.</string>
+</resources>

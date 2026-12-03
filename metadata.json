@@ -1,0 +1,6 @@
+{
+  "name": "IponGoals",
+  "description": "Gamified personal savings tracker in Philippine Peso with 30-day challenges, streaks, goals, XP levels, and achievements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
