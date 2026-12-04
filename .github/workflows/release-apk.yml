@@ -2,14 +2,24 @@ name: Build Release APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish on GitHub Releases (e.g. v1.0.0). Leave blank to build APK only."
+        required: false
+        default: ""
+        type: string
   push:
     branches:
       - main
       - master
+    tags:
+      - "v*"
 
 jobs:
   build-release-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -82,9 +92,62 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon
 
+      - name: Prepare Release Metadata & APK
+        id: release_meta
+        run: |
+          TAG=""
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [[ -n "${{ inputs.release_tag }}" ]]; then
+            TAG="${{ inputs.release_tag }}"
+          fi
+          SRC_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          if [ -z "$SRC_APK" ]; then
+            echo "ERROR: Release APK not found."
+            exit 1
+          fi
+          if [ -n "$TAG" ]; then
+            OUT_APK="app/build/outputs/apk/release/IponGoals-${TAG}.apk"
+            cp "$SRC_APK" "$OUT_APK"
+          else
+            OUT_APK="$SRC_APK"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ipongoals-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: ${{ steps.release_meta.outputs.apk_path }}
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: steps.release_meta.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: IponGoals ${{ steps.release_meta.outputs.tag }} — Official Release
+          make_latest: true
+          files: ${{ steps.release_meta.outputs.apk_path }}
+          body: |
+            ## 🐷 IponGoals ${{ steps.release_meta.outputs.tag }}
+
+            **Save Smarter. Level Up Your Peso Goals.**
+
+            IponGoals is a gamified personal savings tracker built for everyday **Philippine Peso (`₱`)** savers—helping you turn daily *ipon* into real milestones.
+
+            ### ✨ What's Included
+            - **🎯 Personalized Savings Plan:** Guided 7-step setup questionnaire that builds your starting goal and daily pace.
+            - **🔥 Daily Challenges (`₱20`, `₱50`, `₱100`, & Custom):** Turn daily saving into streaks, pause/resume anytime, and claim completion rewards.
+            - **🏆 Goals & Milestone Alerts:** Track multiple goals (*Smartphone, Gaming Setup, Travel, Education, Bicycle, Personal*) with **Goal Reached** celebrations and local notifications.
+            - **⚡ XP, Streaks & Achievements:** Level up your saver rank and unlock badges like *Starter Saver*, *Coin Builder*, *Piggy Pro*, and *Ipon Legend*.
+            - **📊 Daily Savings Log & Analytics:** Fast peso deposit logging and visual progress insights.
+            - **🇵🇭 English & Filipino Support:** Switch languages anytime in Settings, plus 3 Cosmic themes (*Cosmic Purple*, *Midnight Ocean*, *Emerald Vault*).
+
+            ### 📲 How to Install
+            1. Download **`IponGoals-${{ steps.release_meta.outputs.tag }}.apk`** from the **Assets** section below.
+            2. Open the `.apk` file on your Android device (Android 7.0+) and allow installation if prompted.
+
+            ---
+            *Created & developed by **Jhon Mark Gonzaga** ([@jhonmarkgonzaga143](https://github.com/jhonmarkgonzaga143)).*
