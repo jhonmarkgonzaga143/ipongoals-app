@@ -36,18 +36,7 @@ Saving money consistently is hard when it feels like a chore. **IponGoals** solv
 - **Notifications:** Android local notifications for Goal Reached milestones
 - **CI/CD:** GitHub Actions workflow (`.github/workflows/release-apk.yml`) for automated signed Release APK builds
 
----
-
-## 📦 Building the Release APK
-
-This repository includes a GitHub Actions workflow at `.github/workflows/release-apk.yml` that builds and uploads a signed `app-release.apk` artifact automatically on push or manual trigger.
-
-Required GitHub Repository Secrets (**Settings → Secrets and variables → Actions**):
-- `KEYSTORE_BASE64` — Base64-encoded `.jks` signing keystore
-- `STORE_PASSWORD` — Keystore password
-- `KEY_PASSWORD` — Key password
-
----
+----
 
 ## 🙌 Credits
 
